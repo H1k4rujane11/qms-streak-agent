@@ -129,7 +129,7 @@
 
       /* ---------- stats ---------- */
       .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
-      @media (min-width: 720px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+      @media (min-width: 720px) { .stats { grid-template-columns: repeat(3, 1fr); } }
       .stat {
         background: linear-gradient(180deg, var(--panel-2), var(--panel));
         border: 1px solid var(--border); border-radius: var(--radius); padding: 16px;
@@ -254,6 +254,7 @@
                  aria-label="Public QMS wallet address" placeholder="0x…" />
           <button type="submit" class="btn btn-primary" id="watchBtn"><span class="spin" aria-hidden="true"></span>Watch</button>
           <button type="button" class="btn btn-ghost" id="refreshBtn">Refresh</button>
+          <button type="button" class="btn btn-ghost" id="sampleBtn">Try a sample</button>
         </form>
         <p class="field-error" id="fieldError" role="alert"></p>
         <div class="watch-links">
@@ -292,6 +293,16 @@
           <p class="label">Latest block</p>
           <div class="value" id="statBlock">—</div>
           <div class="sub">QMS Testnet head</div>
+        </div>
+        <div class="stat">
+          <p class="label">Finalized block</p>
+          <div class="value" id="statFinalized">—</div>
+          <div class="sub">post-quantum finality checkpoint</div>
+        </div>
+        <div class="stat">
+          <p class="label">Finality lag</p>
+          <div class="value"><span id="statLag">—</span><span class="unit">blocks</span></div>
+          <div class="sub" id="statLagSub">head minus finalized</div>
         </div>
         <div class="stat">
           <p class="label">Network</p>
@@ -395,6 +406,7 @@
           <div>
             <h3>Roadmap</h3>
             <ul>
+              <li>Live post-quantum finality status with finalized block and lag tracking. Shipped.</li>
               <li>Reminder bot for Discord and Telegram when a streak action is still missing near the reset.</li>
               <li>Multi-wallet watchlist with a combined streak view.</li>
               <li>Weekly activity report: transactions and streak days kept per wallet.</li>
@@ -439,6 +451,10 @@
           block: document.getElementById("statBlock"),
           chain: document.getElementById("statChain"),
           chainSub: document.getElementById("statChainSub"),
+          finalized: document.getElementById("statFinalized"),
+          lag: document.getElementById("statLag"),
+          lagSub: document.getElementById("statLagSub"),
+          sampleBtn: document.getElementById("sampleBtn"),
           windowLabel: document.getElementById("windowLabel"),
           countdown: document.getElementById("countdown"),
           chkSwap: document.getElementById("chkSwap"),
@@ -571,9 +587,15 @@
             rpc("eth_getBalance", [address, "latest"]),
             rpc("eth_getTransactionCount", [address, "latest"])
           ]);
+          /* Finality is read separately so a node without finalized or
+             safe tags can never break the core wallet view. */
+          var finPromise = Promise.allSettled([
+            rpc("eth_getBlockByNumber", ["finalized", false]),
+            rpc("eth_getBlockByNumber", ["safe", false])
+          ]);
           var txPromise = fetchTransactions(address, win.start);
 
-          return Promise.allSettled([rpcPromise, txPromise]).then(function (results) {
+          return Promise.allSettled([rpcPromise, txPromise, finPromise]).then(function (results) {
             state.loading = false;
             els.watchBtn.disabled = false;
             els.watchBtn.classList.remove("loading");
@@ -605,6 +627,15 @@
               data.nonce = parseInt(r[3], 16);
             }
             if (txOk) data.txs = results[1].value;
+            if (results[2].status === "fulfilled") {
+              var fin = results[2].value;
+              if (fin[0].status === "fulfilled" && fin[0].value && fin[0].value.number) {
+                data.finalized = parseInt(fin[0].value.number, 16);
+              }
+              if (fin[1].status === "fulfilled" && fin[1].value && fin[1].value.number) {
+                data.safe = parseInt(fin[1].value.number, 16);
+              }
+            }
             state.last = data;
             render(data);
             els.updated.textContent = "Updated " + witaTime.format(new Date()) + " WITA · auto-refresh 30s";
@@ -682,6 +713,16 @@
           }
           if (typeof data.nonce === "number") {
             els.nonce.textContent = fmtInt(data.nonce);
+          }
+          if (typeof data.finalized === "number") {
+            els.finalized.textContent = fmtInt(data.finalized);
+            if (typeof data.block === "number") {
+              var lag = Math.max(0, data.block - data.finalized);
+              els.lag.textContent = fmtInt(lag);
+              els.lagSub.textContent = lag <= 2 ? "finality is keeping up with the head"
+                : lag <= 10 ? "finality is a few blocks behind the head"
+                : "finality is well behind the head right now";
+            }
           }
 
           var streak = analyzeStreak(data);
@@ -772,6 +813,12 @@
             notes.push({ type: "info", html: "The streak window resets in <strong>" + timeStr + "</strong> (21:00 WITA). Actions after the reset count toward the next day." });
           }
 
+          /* finality */
+          if (typeof data.finalized === "number" && typeof data.block === "number") {
+            var lagNow = Math.max(0, data.block - data.finalized);
+            notes.push({ type: lagNow <= 10 ? "ok" : "warn", html: "Post-quantum finality checkpoint is at block <strong>" + fmtInt(data.finalized) + "</strong>, " + lagNow + (lagNow === 1 ? " block" : " blocks") + " behind the head. Transactions at or below the finalized block carry the hybrid finality guarantee." });
+          }
+
           /* balance */
           if (data.balanceWei) {
             var bal = qmsNumber(data.balanceWei);
@@ -837,6 +884,13 @@
           watch(els.input.value);
         });
         els.refreshBtn.addEventListener("click", refresh);
+        els.sampleBtn.addEventListener("click", function () {
+          /* Public WQMS token contract, so reviewers can see the
+             agent working without needing a wallet of their own. */
+          var sample = "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34";
+          els.input.value = sample;
+          watch(sample);
+        });
         els.retryBtn.addEventListener("click", refresh);
         els.claimCheck.addEventListener("change", function () {
           if (state.last) renderSummary(state.last, analyzeStreak(state.last));
