@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>QMS Streak Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #070a0f;
+        --bg-raise: #0b0f16;
+        --panel: #0e131d;
+        --panel-2: #121927;
+        --border: #1d2739;
+        --border-soft: #16202f;
+        --text: #e9eef6;
+        --muted: #94a3ba;
+        --faint: #64748f;
+        --accent: #2dd4bf;
+        --accent-dim: rgba(45, 212, 191, 0.12);
+        --violet: #a78bfa;
+        --ok: #34d399;
+        --warn: #fbbf24;
+        --danger: #f87171;
+        --danger-dim: rgba(248, 113, 113, 0.1);
+        --radius: 14px;
+        --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(900px 480px at 85% -120px, rgba(45, 212, 191, 0.07), transparent 60%),
+          radial-gradient(700px 420px at -10% 240px, rgba(167, 139, 250, 0.05), transparent 60%),
+          var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .wrap { max-width: 1020px; margin: 0 auto; padding: 20px 16px 48px; }
+
+      /* ---------- top status strip ---------- */
+      .status-strip {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+        margin-bottom: 18px; font-size: 0.85rem; color: var(--muted);
+      }
+      .net-pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        border: 1px solid var(--border); background: var(--panel);
+        border-radius: 999px; padding: 6px 12px; font-family: var(--mono); font-size: 0.8rem; color: var(--text);
+      }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+      .dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+      .dot.off { background: var(--danger); box-shadow: 0 0 8px rgba(248, 113, 113, 0.6); }
+      .status-strip .spacer { flex: 1; }
+      .updated { font-family: var(--mono); font-size: 0.78rem; }
+
+      h1 { font-size: 1.55rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+      .lede { color: var(--muted); margin: 0 0 20px; max-width: 62ch; font-size: 0.98rem; }
+      .lede strong { color: var(--text); font-weight: 600; }
+
+      /* ---------- cards ---------- */
+      .card {
+        background: linear-gradient(180deg, var(--panel-2), var(--panel));
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+      .card h2 {
+        font-size: 0.82rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase;
+        color: var(--muted); margin: 0 0 14px; display: flex; align-items: center; gap: 8px;
+      }
+      .card h2 svg { flex: none; }
+
+      /* ---------- watch form ---------- */
+      .watch-form { display: flex; gap: 10px; flex-wrap: wrap; }
+      .watch-form input[type="text"] {
+        flex: 1 1 260px; min-height: 46px;
+        background: var(--bg-raise); border: 1px solid var(--border); border-radius: 10px;
+        color: var(--text); font-family: var(--mono); font-size: 0.85rem; padding: 10px 12px;
+        outline: none;
+      }
+      .watch-form input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+      .watch-form input.invalid { border-color: var(--danger); }
+      .btn {
+        min-height: 46px; padding: 10px 20px; border-radius: 10px; border: 1px solid transparent;
+        font-family: var(--font); font-size: 0.95rem; font-weight: 600; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+      }
+      .btn-primary { background: var(--accent); color: #04241e; }
+      .btn-primary:hover { background: #5eead4; }
+      .btn-primary:disabled { opacity: 0.55; cursor: wait; }
+      .btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
+      .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+      .watch-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 0.9rem; }
+      .watch-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+      .safety-note {
+        margin: 14px 0 0; padding: 10px 12px; border-radius: 10px;
+        background: var(--accent-dim); color: #b8f4ec; font-size: 0.88rem;
+        display: flex; gap: 10px; align-items: flex-start;
+      }
+      .safety-note svg { flex: none; margin-top: 2px; }
+      .field-error { color: var(--danger); font-size: 0.88rem; margin: 10px 0 0; display: none; }
+      .field-error.show { display: block; }
+
+      /* ---------- error banner ---------- */
+      .error-banner {
+        display: none; align-items: flex-start; gap: 12px;
+        background: var(--danger-dim); border: 1px solid rgba(248, 113, 113, 0.4);
+        border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; font-size: 0.92rem;
+      }
+      .error-banner.show { display: flex; }
+      .error-banner p { margin: 0; flex: 1; }
+      .error-banner .btn { min-height: 38px; padding: 6px 14px; font-size: 0.88rem; }
+
+      /* ---------- stats ---------- */
+      .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+      @media (min-width: 720px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+      .stat {
+        background: linear-gradient(180deg, var(--panel-2), var(--panel));
+        border: 1px solid var(--border); border-radius: var(--radius); padding: 16px;
+      }
+      .stat .label { font-size: 0.78rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+      .stat .value { font-family: var(--mono); font-size: 1.45rem; font-weight: 600; line-height: 1.15; word-break: break-all; }
+      .stat .value .unit { font-size: 0.85rem; color: var(--accent); font-weight: 500; margin-left: 4px; }
+      .stat .sub { color: var(--faint); font-size: 0.82rem; margin-top: 6px; font-family: var(--mono); }
+
+      /* ---------- goal ---------- */
+      .goal-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
+      .goal-head .big { font-family: var(--mono); font-size: 1.6rem; font-weight: 600; }
+      .goal-head .of { color: var(--muted); font-family: var(--mono); }
+      .goal-head .pct { margin-left: auto; font-family: var(--mono); color: var(--accent); font-weight: 600; }
+      .bar { height: 12px; border-radius: 999px; background: var(--bg-raise); border: 1px solid var(--border-soft); overflow: hidden; }
+      .bar > div {
+        height: 100%; width: 0%;
+        background: linear-gradient(90deg, #0d9488, var(--accent));
+        border-radius: 999px; transition: width 0.8s ease;
+      }
+      .goal-note { color: var(--muted); font-size: 0.9rem; margin: 12px 0 0; }
+
+      /* ---------- streak ---------- */
+      .streak-top { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 6px; }
+      .countdown { margin-left: auto; text-align: right; }
+      .countdown .cd-label { font-size: 0.75rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+      .countdown .cd-value { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; color: var(--accent); line-height: 1.1; }
+      .window-label { color: var(--muted); font-size: 0.9rem; font-family: var(--mono); }
+      .checklist { list-style: none; margin: 10px 0 0; padding: 0; }
+      .checklist li {
+        display: flex; gap: 12px; align-items: flex-start;
+        padding: 12px 0; border-top: 1px solid var(--border-soft);
+      }
+      .checklist li:first-child { border-top: none; }
+      .check-icon {
+        width: 26px; height: 26px; border-radius: 50%; flex: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1.5px solid var(--border); color: transparent; margin-top: 1px;
+      }
+      .checklist li.done .check-icon { background: var(--ok); border-color: var(--ok); color: #04150d; }
+      .checklist li.pending .check-icon { border-color: var(--faint); }
+      .check-main { flex: 1; min-width: 0; }
+      .check-title { font-weight: 600; font-size: 0.98rem; }
+      .checklist li.pending .check-title { color: var(--muted); }
+      .check-sub { color: var(--faint); font-size: 0.85rem; margin-top: 2px; }
+      .check-state { font-family: var(--mono); font-size: 0.78rem; padding: 3px 9px; border-radius: 999px; flex: none; margin-top: 2px; }
+      .check-state.done { background: rgba(52, 211, 153, 0.14); color: var(--ok); }
+      .check-state.todo { background: rgba(148, 163, 184, 0.12); color: var(--muted); }
+      .check-state.manual { background: rgba(167, 139, 250, 0.14); color: var(--violet); }
+      label.manual-row { cursor: pointer; display: flex; gap: 12px; align-items: flex-start; width: 100%; min-height: 36px; }
+      label.manual-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--violet); flex: none; margin: 2px 0 0; cursor: pointer; }
+
+      /* ---------- agent summary ---------- */
+      .agent-card { border-color: rgba(45, 212, 191, 0.35); }
+      .summary-list { list-style: none; margin: 0; padding: 0; }
+      .summary-list li { display: flex; gap: 11px; padding: 9px 0; align-items: flex-start; font-size: 0.96rem; }
+      .summary-list li + li { border-top: 1px solid var(--border-soft); }
+      .sum-icon { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+      .sum-icon.ok { background: rgba(52, 211, 153, 0.15); color: var(--ok); }
+      .sum-icon.warn { background: rgba(251, 191, 36, 0.15); color: var(--warn); }
+      .sum-icon.info { background: var(--accent-dim); color: var(--accent); }
+      .summary-note { color: var(--faint); font-size: 0.83rem; margin: 12px 0 0; }
+
+      /* ---------- tx list ---------- */
+      .tx-list { list-style: none; margin: 0; padding: 0; }
+      .tx-list li {
+        display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+        padding: 11px 0; border-top: 1px solid var(--border-soft);
+      }
+      .tx-list li:first-child { border-top: none; padding-top: 2px; }
+      .tx-method {
+        font-family: var(--mono); font-size: 0.85rem; font-weight: 600;
+        background: var(--bg-raise); border: 1px solid var(--border-soft);
+        padding: 4px 9px; border-radius: 8px; max-width: 100%;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .tx-hash { font-family: var(--mono); font-size: 0.85rem; }
+      .tx-time { color: var(--faint); font-size: 0.83rem; margin-left: auto; text-align: right; font-family: var(--mono); }
+      .tx-status { font-size: 0.75rem; font-family: var(--mono); padding: 3px 8px; border-radius: 999px; flex: none; }
+      .tx-status.ok { background: rgba(52, 211, 153, 0.13); color: var(--ok); }
+      .tx-status.err { background: var(--danger-dim); color: var(--danger); }
+      .empty-note { color: var(--muted); font-size: 0.92rem; margin: 0; }
+
+      /* ---------- about ---------- */
+      .about-grid { display: grid; gap: 18px; }
+      @media (min-width: 720px) { .about-grid { grid-template-columns: 1fr 1fr; } }
+      .about-grid h3 { font-size: 0.95rem; margin: 0 0 8px; }
+      .about-grid p { color: var(--muted); font-size: 0.92rem; margin: 0 0 10px; }
+      .about-grid ul { color: var(--muted); font-size: 0.92rem; margin: 0; padding-left: 20px; }
+      .about-grid li { margin-bottom: 5px; }
+      .principles { list-style: none !important; padding-left: 0 !important; }
+      .principles li { display: flex; gap: 9px; align-items: flex-start; }
+      .principles svg { flex: none; margin-top: 3px; color: var(--accent); }
+
+      footer {
+        color: var(--faint); font-size: 0.83rem; margin-top: 26px;
+        border-top: 1px solid var(--border-soft); padding-top: 16px;
+        display: flex; flex-wrap: wrap; gap: 6px 18px;
+      }
+      .spin {
+        width: 15px; height: 15px; border-radius: 50%; flex: none;
+        border: 2px solid rgba(4, 36, 30, 0.35); border-top-color: #04241e;
+        animation: rot 0.7s linear infinite; display: none;
+      }
+      .btn.loading .spin { display: inline-block; }
+      @keyframes rot { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .bar > div { transition: none; }
+        .spin { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="status-strip">
+        <span class="net-pill"><span class="dot" id="netDot"></span><span id="netLabel">QMS Testnet · enter an address to start</span></span>
+        <span class="spacer"></span>
+        <span class="updated" id="updatedLabel">Nothing loaded yet</span>
+      </div>
+
+      <h1>QMS Streak Agent</h1>
+      <p class="lede">
+        A free, watch-only agent for the QMS Testnet daily streak — open to anyone. Paste <strong>your own public
+        wallet address</strong> and it reads live balance, transaction count and recent activity straight from the
+        chain, checks today's streak actions, and tells you what is still missing before the next reset.
+        Read-only and testnet only: it never asks for a private key, seed phrase, or signature.
+      </p>
+
+      <section class="card" aria-label="Wallet watcher">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          Watch a wallet
+        </h2>
+        <form class="watch-form" id="watchForm">
+          <input type="text" id="addressInput" spellcheck="false" autocomplete="off" autocapitalize="off"
+                 aria-label="Public QMS wallet address" placeholder="0x…" />
+          <button type="submit" class="btn btn-primary" id="watchBtn"><span class="spin" aria-hidden="true"></span>Watch</button>
+          <button type="button" class="btn btn-ghost" id="refreshBtn">Refresh</button>
+        </form>
+        <p class="field-error" id="fieldError" role="alert"></p>
+        <div class="watch-links">
+          <a id="explorerLink" href="https://testnet.qmsscan.io" target="_blank" rel="noopener">
+            View on QMS Scan
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+          </a>
+          <a href="https://faucet.testnet.qms.finance/" target="_blank" rel="noopener">
+            QMS Testnet Faucet
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+          </a>
+        </div>
+        <p class="safety-note">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Read-only by design: this page never asks for a private key, seed phrase, or wallet signature. A public address is all it needs — anything asking for more is not this tool.</span>
+        </p>
+      </section>
+
+      <div class="error-banner" id="errorBanner" role="alert">
+        <p id="errorText">Something went wrong.</p>
+        <button type="button" class="btn btn-ghost" id="retryBtn">Retry</button>
+      </div>
+
+      <div class="stats" aria-label="Wallet statistics">
+        <div class="stat">
+          <p class="label">Balance</p>
+          <div class="value"><span id="statBalance">—</span><span class="unit">QMS</span></div>
+          <div class="sub" id="statBalanceSub">testnet funds</div>
+        </div>
+        <div class="stat">
+          <p class="label">Transactions sent</p>
+          <div class="value" id="statNonce">—</div>
+          <div class="sub">outgoing tx count (nonce)</div>
+        </div>
+        <div class="stat">
+          <p class="label">Latest block</p>
+          <div class="value" id="statBlock">—</div>
+          <div class="sub">QMS Testnet head</div>
+        </div>
+        <div class="stat">
+          <p class="label">Network</p>
+          <div class="value" id="statChain">—</div>
+          <div class="sub" id="statChainSub">chain ID</div>
+        </div>
+      </div>
+
+      <section class="card" aria-label="Transaction goal">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+          Transaction goal
+        </h2>
+        <div class="goal-head">
+          <span class="big" id="goalCount">—</span>
+          <span class="of">of 10,000 transactions</span>
+          <span class="pct" id="goalPct"></span>
+        </div>
+        <div class="bar" role="progressbar" aria-label="Progress toward 10,000 transactions" aria-valuemin="0" aria-valuemax="10000" id="goalBarWrap">
+          <div id="goalBar"></div>
+        </div>
+        <p class="goal-note" id="goalNote">Enter a wallet address above to see its progress toward 10,000 transactions.</p>
+      </section>
+
+      <section class="card" aria-label="Daily streak">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+          Daily streak checklist
+        </h2>
+        <div class="streak-top">
+          <span class="window-label" id="windowLabel">Streak window: —</span>
+          <div class="countdown">
+            <div class="cd-label">Next reset in</div>
+            <div class="cd-value" id="countdown">--:--:--</div>
+          </div>
+        </div>
+        <ul class="checklist">
+          <li id="chkSwap" class="pending">
+            <span class="check-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <div class="check-main">
+              <div class="check-title">Make a swap</div>
+              <div class="check-sub">Any swap call from this wallet in the current window — detected on-chain.</div>
+            </div>
+            <span class="check-state todo" data-state>Enter an address</span>
+          </li>
+          <li id="chkLiq" class="pending">
+            <span class="check-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <div class="check-main">
+              <div class="check-title">Add liquidity</div>
+              <div class="check-sub">An addLiquidity call to a pool in the current window — detected on-chain.</div>
+            </div>
+            <span class="check-state todo" data-state>Enter an address</span>
+          </li>
+          <li id="chkActivity" class="pending">
+            <span class="check-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <div class="check-main">
+              <div class="check-title">Any on-chain activity</div>
+              <div class="check-sub">At least one transaction of any kind (swap, liquidity, finalize, transfer) in this window.</div>
+            </div>
+            <span class="check-state todo" data-state>Enter an address</span>
+          </li>
+          <li id="chkClaim">
+            <label class="manual-row">
+              <input type="checkbox" id="claimCheck" />
+              <span class="check-main">
+                <span class="check-title" style="display:block;">Claim a block</span>
+                <span class="check-sub" style="display:block;">Claimed inside the QMS Discord, so it leaves no on-chain trace — tick this yourself once you have claimed.</span>
+              </span>
+              <span class="check-state manual">Manual</span>
+            </label>
+          </li>
+        </ul>
+      </section>
+
+      <section class="card agent-card" aria-label="Agent summary">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="14" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/></svg>
+          Agent summary
+        </h2>
+        <ul class="summary-list" id="summaryList">
+          <li><span class="sum-icon info"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg></span><span>Paste a public wallet address above and the agent will check its streak status, balance and goal progress from live chain data.</span></li>
+        </ul>
+        <p class="summary-note">Prototype agent: these notes are generated by simple rules running in your browser over live on-chain data — no account, no tracking, nothing is stored.</p>
+      </section>
+
+      <section class="card" aria-label="Recent transactions">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          Recent transactions
+        </h2>
+        <ul class="tx-list" id="txList">
+          <li><p class="empty-note">Enter a wallet address above to load its recent transactions from the explorer.</p></li>
+        </ul>
+      </section>
+
+      <section class="card" aria-label="About this prototype">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg>
+          About this prototype
+        </h2>
+        <div class="about-grid">
+          <div>
+            <h3>What it is</h3>
+            <p>
+              QMS Streak Agent is a prototype built for the <strong>AI agents</strong> category of the QMS Builder
+              Program. QMS is an EVM-compatible, post-quantum Layer 1; this agent runs against QMS Testnet
+              (chain ID 19480) and turns raw chain data into a daily action plan for testnet participants:
+              what is done, what is missing, and how long is left before the streak window resets at 21:00 WITA.
+            </p>
+            <h3>Non-custodial by design</h3>
+            <ul class="principles">
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Watch-only: works from a public address, never requests keys or signatures.</span></li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Read-only: calls only public RPC and explorer endpoints; it cannot move funds.</span></li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Stateless: nothing is saved — close the page and no trace of the address remains.</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Roadmap</h3>
+            <ul>
+              <li>Reminder bot for Discord and Telegram when a streak action is still missing near the reset.</li>
+              <li>Multi-wallet watchlist with a combined streak view.</li>
+              <li>Weekly activity report: transactions, streak days kept, and goal progress per wallet.</li>
+              <li>Smarter agent rules, including gas-aware timing hints for busy testnet periods.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>Data: <a href="https://rpc.testnet.qms.finance" target="_blank" rel="noopener">QMS Testnet RPC</a> · <a href="https://testnet.qmsscan.io" target="_blank" rel="noopener">QMS Scan explorer API</a></span>
+        <span>Prototype for the QMS Builder Program — testnet data only, refreshed automatically every 30 seconds.</span>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var RPC_URL = "https://rpc.testnet.qms.finance";
+        var API_URL = "https://testnet.qmsscan.io/api/v2";
+        var EXPLORER = "https://testnet.qmsscan.io";
+        var EXPECTED_CHAIN_ID = 19480;
+        var GOAL = 10000;
+        var REFRESH_MS = 30000;
+
+        var els = {
+          netDot: document.getElementById("netDot"),
+          netLabel: document.getElementById("netLabel"),
+          updated: document.getElementById("updatedLabel"),
+          form: document.getElementById("watchForm"),
+          input: document.getElementById("addressInput"),
+          watchBtn: document.getElementById("watchBtn"),
+          refreshBtn: document.getElementById("refreshBtn"),
+          fieldError: document.getElementById("fieldError"),
+          explorerLink: document.getElementById("explorerLink"),
+          banner: document.getElementById("errorBanner"),
+          errorText: document.getElementById("errorText"),
+          retryBtn: document.getElementById("retryBtn"),
+          balance: document.getElementById("statBalance"),
+          balanceSub: document.getElementById("statBalanceSub"),
+          nonce: document.getElementById("statNonce"),
+          block: document.getElementById("statBlock"),
+          chain: document.getElementById("statChain"),
+          chainSub: document.getElementById("statChainSub"),
+          goalCount: document.getElementById("goalCount"),
+          goalPct: document.getElementById("goalPct"),
+          goalBar: document.getElementById("goalBar"),
+          goalBarWrap: document.getElementById("goalBarWrap"),
+          goalNote: document.getElementById("goalNote"),
+          windowLabel: document.getElementById("windowLabel"),
+          countdown: document.getElementById("countdown"),
+          chkSwap: document.getElementById("chkSwap"),
+          chkLiq: document.getElementById("chkLiq"),
+          chkActivity: document.getElementById("chkActivity"),
+          claimCheck: document.getElementById("claimCheck"),
+          summary: document.getElementById("summaryList"),
+          txList: document.getElementById("txList")
+        };
+
+        var state = {
+          address: null,   // no wallet is preloaded — each visitor watches their own
+          loading: false,
+          last: null,      // last successful data bundle
+          lastError: null
+        };
+
+        /* ---------- formatting helpers ---------- */
+
+        function fmtInt(n) { return n.toLocaleString("en-US"); }
+
+        function fmtQMS(weiHex) {
+          var wei;
+          try { wei = BigInt(weiHex); } catch (e) { return "—"; }
+          var scale = 10n ** 18n;
+          var whole = wei / scale;
+          var frac4 = ((wei % scale) * 10000n) / scale;
+          var fracStr = frac4.toString().padStart(4, "0").replace(/0+$/, "");
+          return whole.toLocaleString("en-US") + (fracStr ? "." + fracStr : "");
+        }
+
+        function qmsNumber(weiHex) {
+          try { return Number(BigInt(weiHex)) / 1e18; } catch (e) { return NaN; }
+        }
+
+        function shortHash(h) {
+          if (!h || h.length < 14) return h || "—";
+          return h.slice(0, 8) + "…" + h.slice(-6);
+        }
+
+        var witaTime = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+        });
+        var witaDay = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Makassar", day: "numeric", month: "short"
+        });
+
+        function relTime(iso) {
+          var t = new Date(iso).getTime();
+          if (isNaN(t)) return "";
+          var s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+          if (s < 60) return s + "s ago";
+          if (s < 3600) return Math.floor(s / 60) + " min ago";
+          if (s < 86400) return Math.floor(s / 3600) + " h ago";
+          return Math.floor(s / 86400) + " d ago";
+        }
+
+        /* ---------- streak window (reset 21:00 WITA = 13:00 UTC) ---------- */
+
+        function streakWindow(now) {
+          now = now || new Date();
+          var start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 13, 0, 0));
+          if (now.getTime() < start.getTime()) start = new Date(start.getTime() - 24 * 3600 * 1000);
+          var end = new Date(start.getTime() + 24 * 3600 * 1000);
+          return { start: start, end: end };
+        }
+
+        function tickCountdown() {
+          var w = streakWindow();
+          var ms = w.end.getTime() - Date.now();
+          if (ms < 0) ms = 0;
+          var s = Math.floor(ms / 1000);
+          var hh = String(Math.floor(s / 3600)).padStart(2, "0");
+          var mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+          var ss = String(s % 60).padStart(2, "0");
+          els.countdown.textContent = hh + ":" + mm + ":" + ss;
+          els.windowLabel.textContent =
+            "Streak window: " + witaDay.format(w.start) + " 21:00 → " + witaDay.format(w.end) + " 21:00 WITA";
+        }
+
+        /* ---------- network calls ---------- */
+
+        function rpc(method, params) {
+          return fetch(RPC_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params })
+          }).then(function (res) {
+            if (!res.ok) throw new Error("RPC returned HTTP " + res.status);
+            return res.json();
+          }).then(function (j) {
+            if (j.error) throw new Error("RPC error: " + (j.error.message || "unknown"));
+            return j.result;
+          });
+        }
+
+        function fetchTransactions(address, windowStart) {
+          var base = API_URL + "/addresses/" + address + "/transactions";
+          var items = [];
+          function page(url, depth) {
+            return fetch(url).then(function (res) {
+              if (!res.ok) throw new Error("Explorer API returned HTTP " + res.status);
+              return res.json();
+            }).then(function (j) {
+              var batch = j.items || [];
+              items = items.concat(batch);
+              var oldest = batch.length ? new Date(batch[batch.length - 1].timestamp) : null;
+              var needMore = j.next_page_params && depth < 3 &&
+                (!oldest || oldest.getTime() >= windowStart.getTime()) && items.length < 150;
+              if (!needMore) return items;
+              var qs = Object.keys(j.next_page_params).map(function (k) {
+                return encodeURIComponent(k) + "=" + encodeURIComponent(j.next_page_params[k]);
+              }).join("&");
+              return page(base + "?" + qs, depth + 1);
+            });
+          }
+          return page(base, 0);
+        }
+
+        function load(address) {
+          if (state.loading) return Promise.resolve();
+          state.loading = true;
+          els.watchBtn.disabled = true;
+          els.watchBtn.classList.add("loading");
+          var win = streakWindow();
+
+          var rpcPromise = Promise.all([
+            rpc("eth_chainId", []),
+            rpc("eth_blockNumber", []),
+            rpc("eth_getBalance", [address, "latest"]),
+            rpc("eth_getTransactionCount", [address, "latest"])
+          ]);
+          var txPromise = fetchTransactions(address, win.start);
+
+          return Promise.allSettled([rpcPromise, txPromise]).then(function (results) {
+            state.loading = false;
+            els.watchBtn.disabled = false;
+            els.watchBtn.classList.remove("loading");
+
+            var rpcOk = results[0].status === "fulfilled";
+            var txOk = results[1].status === "fulfilled";
+
+            if (!rpcOk && !txOk) {
+              showError("Could not reach the QMS Testnet RPC or the explorer API. Check your connection and try again — no data is shown rather than stale or invented numbers.");
+              setNetStatus(false, "Network unreachable");
+              renderUnavailable();
+              return;
+            }
+            if (!rpcOk) {
+              showError("The QMS Testnet RPC did not respond, so balance and counts could not be verified. Transaction history below is from the explorer.");
+              setNetStatus(false, "RPC unreachable");
+            } else if (!txOk) {
+              showError("The explorer API did not respond, so recent transactions and streak detection are unavailable right now. Balance and counts above are live from the RPC.");
+            } else {
+              hideError();
+            }
+
+            var data = { address: address, window: win, txs: null };
+            if (rpcOk) {
+              var r = results[0].value;
+              data.chainId = parseInt(r[0], 16);
+              data.block = parseInt(r[1], 16);
+              data.balanceWei = r[2];
+              data.nonce = parseInt(r[3], 16);
+            }
+            if (txOk) data.txs = results[1].value;
+            state.last = data;
+            render(data);
+            els.updated.textContent = "Updated " + witaTime.format(new Date()) + " WITA · auto-refresh 30s";
+          });
+        }
+
+        /* ---------- rendering ---------- */
+
+        function setNetStatus(on, label) {
+          els.netDot.className = "dot " + (on ? "on" : "off");
+          els.netLabel.textContent = label;
+        }
+
+        function showError(msg) {
+          els.errorText.textContent = msg;
+          els.banner.classList.add("show");
+        }
+        function hideError() { els.banner.classList.remove("show"); }
+
+        function setCheck(li, done, stateText) {
+          li.classList.toggle("done", done);
+          li.classList.toggle("pending", !done);
+          var st = li.querySelector("[data-state]");
+          st.textContent = stateText;
+          st.className = "check-state " + (done ? "done" : "todo");
+        }
+
+        function analyzeStreak(data) {
+          var out = { swap: false, liq: false, activity: false, count: 0, known: false };
+          if (!data.txs) return out;
+          out.known = true;
+          var addr = data.address.toLowerCase();
+          for (var i = 0; i < data.txs.length; i++) {
+            var tx = data.txs[i];
+            var ts = new Date(tx.timestamp);
+            if (isNaN(ts.getTime())) continue;
+            if (ts < data.window.start || ts >= data.window.end) continue;
+            var from = tx.from && tx.from.hash ? tx.from.hash.toLowerCase() : "";
+            if (from && from !== addr) continue;
+            out.count++;
+            var m = (tx.method || "").toLowerCase();
+            if (m.indexOf("swap") !== -1) out.swap = true;
+            if (m.indexOf("addliquidity") !== -1) out.liq = true;
+          }
+          out.activity = out.count > 0;
+          return out;
+        }
+
+        function renderUnavailable() {
+          els.goalNote.textContent = "Transaction count unavailable — the RPC did not respond. Use Retry above.";
+          setCheck(els.chkSwap, false, "Unavailable");
+          setCheck(els.chkLiq, false, "Unavailable");
+          setCheck(els.chkActivity, false, "Unavailable");
+          els.txList.innerHTML = '<li><p class="empty-note">Transaction history unavailable — the explorer API did not respond.</p></li>';
+          els.summary.innerHTML = "";
+          var li = document.createElement("li");
+          li.innerHTML = '<span class="sum-icon warn">' + ICONS.warn + "</span><span></span>";
+          li.querySelector("span:last-child").textContent =
+            "No live data right now, so the agent has nothing to summarize. Hit Retry — the summary is rebuilt from real chain data as soon as a source responds.";
+          els.summary.appendChild(li);
+        }
+
+        function render(data) {
+          /* network status */
+          if (typeof data.chainId === "number") {
+            var okChain = data.chainId === EXPECTED_CHAIN_ID;
+            setNetStatus(true, okChain ? "QMS Testnet · Chain 19480" : "Connected · Chain " + data.chainId);
+            els.chain.textContent = String(data.chainId);
+            els.chainSub.textContent = okChain ? "QMS Testnet (0x4c18)" : "unexpected network";
+          }
+          if (typeof data.block === "number") els.block.textContent = fmtInt(data.block);
+          if (data.balanceWei) {
+            els.balance.textContent = fmtQMS(data.balanceWei);
+            var bal = qmsNumber(data.balanceWei);
+            els.balanceSub.textContent = !isNaN(bal) && bal < 1 ? "low — top up at the faucet" : "testnet funds";
+          }
+          if (typeof data.nonce === "number") {
+            els.nonce.textContent = fmtInt(data.nonce);
+            els.goalCount.textContent = fmtInt(data.nonce);
+            var pct = Math.min(100, (data.nonce / GOAL) * 100);
+            els.goalBar.style.width = pct.toFixed(2) + "%";
+            els.goalBarWrap.setAttribute("aria-valuenow", String(data.nonce));
+            els.goalPct.textContent = pct.toFixed(1) + "%";
+            var remaining = Math.max(0, GOAL - data.nonce);
+            els.goalNote.textContent = remaining > 0
+              ? fmtInt(remaining) + " transactions to go. The count is this wallet's outgoing transaction total (nonce) read live from the RPC."
+              : "Goal reached — this wallet has sent at least 10,000 transactions on QMS Testnet.";
+          }
+
+          if (typeof data.nonce !== "number") {
+            els.goalNote.textContent = "Transaction count unavailable — the RPC did not respond, so the goal cannot be verified right now.";
+          }
+
+          var streak = analyzeStreak(data);
+          if (streak.known) {
+            setCheck(els.chkSwap, streak.swap, streak.swap ? "Done" : "Not yet");
+            setCheck(els.chkLiq, streak.liq, streak.liq ? "Done" : "Not yet");
+            setCheck(els.chkActivity, streak.activity, streak.activity ? streak.count + " tx in window" : "None yet");
+          } else {
+            setCheck(els.chkSwap, false, "Unknown");
+            setCheck(els.chkLiq, false, "Unknown");
+            setCheck(els.chkActivity, false, "Unknown");
+          }
+
+          renderTxs(data);
+          renderSummary(data, streak);
+        }
+
+        function renderTxs(data) {
+          els.txList.innerHTML = "";
+          if (!data.txs) {
+            els.txList.innerHTML = '<li><p class="empty-note">Explorer unavailable — transaction history could not be loaded.</p></li>';
+            return;
+          }
+          if (!data.txs.length) {
+            els.txList.innerHTML = '<li><p class="empty-note">No transactions found for this address on QMS Testnet yet.</p></li>';
+            return;
+          }
+          var items = data.txs.slice(0, 10);
+          items.forEach(function (tx) {
+            var li = document.createElement("li");
+            var method = tx.method || (tx.to && tx.to.hash ? "Contract call" : "Transfer");
+            var failed = tx.status === "error" || tx.result === "error";
+            var statusHtml = tx.status || tx.result
+              ? '<span class="tx-status ' + (failed ? "err" : "ok") + '">' + (failed ? "Failed" : "Success") + "</span>"
+              : "";
+            var when = tx.timestamp ? relTime(tx.timestamp) : "";
+            var abs = tx.timestamp ? witaTime.format(new Date(tx.timestamp)) + " WITA" : "";
+            li.innerHTML =
+              '<span class="tx-method"></span>' +
+              '<a class="tx-hash" target="_blank" rel="noopener"></a>' +
+              statusHtml +
+              '<span class="tx-time"></span>';
+            li.querySelector(".tx-method").textContent = method;
+            var a = li.querySelector(".tx-hash");
+            a.textContent = shortHash(tx.hash);
+            a.href = EXPLORER + "/tx/" + tx.hash;
+            li.querySelector(".tx-time").textContent = when ? when + " · " + abs : "";
+            els.txList.appendChild(li);
+          });
+        }
+
+        var ICONS = {
+          ok: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+          warn: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
+          info: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>'
+        };
+
+        function renderSummary(data, streak) {
+          var notes = [];
+          var claimed = els.claimCheck.checked;
+
+          /* streak completeness */
+          if (streak.known) {
+            var missing = [];
+            if (!streak.swap) missing.push("a swap");
+            if (!streak.liq) missing.push("adding liquidity");
+            if (!streak.activity) missing.push("any on-chain transaction");
+            if (missing.length === 0 && claimed) {
+              notes.push({ type: "ok", html: "Streak complete for this window — swap, liquidity, on-chain activity and your manual block claim are all ticked. Nothing left to do before the reset." });
+            } else if (missing.length === 0) {
+              notes.push({ type: "info", html: "All on-chain streak actions are done in this window. Only the Discord block claim remains — tick it in the checklist once you have claimed." });
+            } else {
+              notes.push({ type: "warn", html: "Still missing in this window: <strong>" + missing.join(", ") + "</strong>" + (claimed ? "." : ", plus the Discord block claim (manual checkbox above).") });
+            }
+          } else {
+            notes.push({ type: "warn", html: "Streak detection is unavailable because the explorer API did not respond — the checklist cannot be verified right now." });
+          }
+
+          /* time pressure */
+          var msLeft = data.window.end.getTime() - Date.now();
+          var hLeft = msLeft / 3600000;
+          var timeStr = hLeft >= 1
+            ? Math.floor(hLeft) + " h " + Math.floor((msLeft % 3600000) / 60000) + " min"
+            : Math.floor(msLeft / 60000) + " min";
+          if (streak.known && ( !streak.swap || !streak.liq || !streak.activity ) && hLeft < 3) {
+            notes.push({ type: "warn", html: "Only <strong>" + timeStr + "</strong> left before the 21:00 WITA reset — finish the missing actions soon or today's streak is lost." });
+          } else {
+            notes.push({ type: "info", html: "The streak window resets in <strong>" + timeStr + "</strong> (21:00 WITA). Actions after the reset count toward the next day." });
+          }
+
+          /* balance */
+          if (data.balanceWei) {
+            var bal = qmsNumber(data.balanceWei);
+            if (!isNaN(bal) && bal < 0.1) {
+              notes.push({ type: "warn", html: "Balance is critically low (" + fmtQMS(data.balanceWei) + " QMS) — there may not be enough for gas. Top up at the <a href=\"https://faucet.testnet.qms.finance/\" target=\"_blank\" rel=\"noopener\">testnet faucet</a>." });
+            } else if (!isNaN(bal) && bal < 1) {
+              notes.push({ type: "warn", html: "Balance is under 1 QMS (" + fmtQMS(data.balanceWei) + " QMS). Fine for a few transactions, but a <a href=\"https://faucet.testnet.qms.finance/\" target=\"_blank\" rel=\"noopener\">faucet top-up</a> keeps the streak safe." });
+            } else if (!isNaN(bal)) {
+              notes.push({ type: "ok", html: "Balance looks healthy at " + fmtQMS(data.balanceWei) + " QMS — plenty of headroom for today's streak actions." });
+            }
+          }
+
+          /* goal */
+          if (typeof data.nonce === "number") {
+            var pct = Math.min(100, (data.nonce / GOAL) * 100);
+            var rem = Math.max(0, GOAL - data.nonce);
+            notes.push({ type: "info", html: rem > 0
+              ? "Transaction goal: <strong>" + fmtInt(data.nonce) + " / 10,000</strong> (" + pct.toFixed(1) + "%) — " + fmtInt(rem) + " to go."
+              : "Transaction goal reached: <strong>" + fmtInt(data.nonce) + "</strong> transactions sent." });
+          }
+
+          els.summary.innerHTML = "";
+          notes.forEach(function (n) {
+            var li = document.createElement("li");
+            li.innerHTML = '<span class="sum-icon ' + n.type + '">' + ICONS[n.type] + "</span><span></span>";
+            li.querySelector("span:last-child").innerHTML = n.html;
+            els.summary.appendChild(li);
+          });
+        }
+
+        /* ---------- wiring ---------- */
+
+        function isValidAddress(v) { return /^0x[0-9a-fA-F]{40}$/.test(v); }
+
+        function showFieldError(msg) {
+          els.input.classList.add("invalid");
+          els.fieldError.textContent = msg;
+          els.fieldError.classList.add("show");
+          els.input.focus();
+        }
+
+        function watch(raw) {
+          var v = (raw || "").trim();
+          if (!isValidAddress(v)) {
+            showFieldError("That does not look like a wallet address. Paste a full 0x address (42 characters, hex) — never a private key or seed phrase.");
+            return;
+          }
+          els.input.classList.remove("invalid");
+          els.fieldError.classList.remove("show");
+          state.address = v;
+          els.explorerLink.href = EXPLORER + "/address/" + v;
+          /* Reflect the watched address in the page URL so the view is
+             shareable as ?address=0x… — nothing is stored anywhere. */
+          try {
+            var url = new URL(window.location.href);
+            url.searchParams.set("address", v);
+            window.history.replaceState(null, "", url.toString());
+          } catch (e) { /* URL update is a convenience only */ }
+          load(v);
+        }
+
+        function refresh() {
+          if (!state.address) {
+            showFieldError("Enter your public QMS wallet address first — the agent only reads public on-chain data.");
+            return;
+          }
+          load(state.address);
+        }
+
+        els.form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          watch(els.input.value);
+        });
+        els.refreshBtn.addEventListener("click", refresh);
+        els.retryBtn.addEventListener("click", refresh);
+        els.claimCheck.addEventListener("change", function () {
+          if (state.last) renderSummary(state.last, analyzeStreak(state.last));
+        });
+
+        tickCountdown();
+        setInterval(tickCountdown, 1000);
+
+        /* Public entry point: a shared link may carry ?address=0x…
+           A valid one is watched immediately; an invalid one is shown in
+           the field with the validation message, never silently used. */
+        var sharedAddress = null;
+        try { sharedAddress = new URLSearchParams(window.location.search).get("address"); } catch (e) {}
+        if (sharedAddress) {
+          els.input.value = sharedAddress.trim();
+          watch(sharedAddress);
+        }
+
+        setInterval(function () { if (state.address) load(state.address); }, REFRESH_MS);
+      })();
+    </script>
+  </body>
+</html>
